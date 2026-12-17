@@ -44,7 +44,8 @@ public class SecurityConfig {
         CorsConfiguration configuration = new CorsConfiguration();
 
         configuration.setAllowedOrigins(
-                List.of("http://localhost:5173")
+                List.of(  "http://localhost:5173",
+                        "https://employee-management-description-fro.vercel.app")
         );
 
         configuration.setAllowedMethods(
