@@ -1,4 +1,3 @@
-
 package com.EmployeeManagement.Employee.Management.Config;
 
 import com.EmployeeManagement.Employee.Management.Security.CustomUserDetailsService;
@@ -44,7 +43,7 @@ public class SecurityConfig {
         CorsConfiguration configuration = new CorsConfiguration();
 
         configuration.setAllowedOrigins(
-                List.of(  "http://localhost:5173",
+                List.of("http://localhost:5173",
                         "https://employee-management-description-fro.vercel.app")
         );
 
@@ -81,7 +80,9 @@ public class SecurityConfig {
                                 "/api/auth/adminRegister",
                                 "/api/auth/sendEmailOtp",
                                 "/api/auth/verifyOtp",
+                                "/homeData",
                                 "/api/homeData",
+                                "/error",
                                 "/api/admin/updateAdminPassword/{adminEmail}"
                         ).permitAll()
 
