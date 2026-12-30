@@ -9,6 +9,8 @@ import com.EmployeeManagement.Employee.Management.repository.OtpVerificationRepo
 import com.EmployeeManagement.Employee.Management.response.Response;
 import com.EmployeeManagement.Employee.Management.util.Status;
 import jakarta.annotation.PostConstruct;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
@@ -29,18 +31,16 @@ import java.util.Random;
 @Service
 public class AuthServiceImpl implements AuthService {
 
+    private static final Logger log = LoggerFactory.getLogger(AuthServiceImpl.class);
+
     @Autowired
     AdminRepository adminRepository;
 
     @Autowired
     OtpVerificationRepository otpVerificationRepository;
 
-//    @Autowired
-//    private JavaMailSender mailSender;
-
     @Autowired
     private RestTemplate restTemplate;
-
 
     @Autowired
     private PasswordEncoder passwordEncoder;
@@ -65,60 +65,54 @@ public class AuthServiceImpl implements AuthService {
         body.put("html", "<p>Your OTP for Employee management is: <b>" + otp + "</b>. It expires in 5 minutes.</p>");
         HttpEntity<Map<String, Object>> entity = new HttpEntity<>(body, headers);
         restTemplate.postForEntity(url, entity, String.class);
-
-
-//        mail send using gmail direct //        SimpleMailMessage message = new SimpleMailMessage(); //        message.setTo(toEmail); //        message.setSubject("Your OTP for Email Verification"); //        message.setText("Your OTP is: " + otp+ " That will be expired in 5 minutes."); //        mailSender.send(message);
     }
 
 
-    //    sending any mail function
+    //    sending any mail function (a failed email must not break the request)
     public void sendmail(String toEmail, String subject, String data) {
-
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        headers.setBearerAuth(System.getenv("RESEND_API_KEY"));
-        Map<String, Object> body = new HashMap<>();
-        body.put("from","onboarding@resend.dev");
-        body.put("to",  new String[]{toEmail});
-        body.put("subject", subject);
-        body.put("html", data);
-        HttpEntity<Map<String, Object>> entity = new HttpEntity<>(body, headers);
-        restTemplate.postForEntity(mailurl, entity, String.class);
+        try {
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_JSON);
+            headers.setBearerAuth(System.getenv("RESEND_API_KEY"));
+            Map<String, Object> body = new HashMap<>();
+            body.put("from","onboarding@resend.dev");
+            body.put("to",  new String[]{toEmail});
+            body.put("subject", subject);
+            body.put("html", data);
+            HttpEntity<Map<String, Object>> entity = new HttpEntity<>(body, headers);
+            restTemplate.postForEntity(mailurl, entity, String.class);
+        } catch (Exception e) {
+            log.warn("Could not send email to {}: {}", toEmail, e.getMessage());
+        }
     }
 
 
-    //    send Login Email
+    //    send Login Email (a failed email must not break the login)
     @Async
     public  void  sendLoginEmail(String toEmail, String name) {
+        try {
+            String url = "https://api.resend.com/emails";
 
-//        send mail using resend
-        String url = "https://api.resend.com/emails";
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_JSON);
+            headers.setBearerAuth(System.getenv("RESEND_API_KEY"));
 
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        headers.setBearerAuth(System.getenv("RESEND_API_KEY"));
+            Map<String, Object> body = new HashMap<>();
+            body.put("from", "onboarding@resend.dev");
+            body.put("to", new String[]{toEmail});
+            body.put("subject", "Login Alert Employee Management");
+            body.put("html", "Hello <b>" + name + "</b>,<br>Your Employee management account has been logged in.<br>If this was not you, contact support.");
 
-        Map<String, Object> body = new HashMap<>();
-        body.put("from", "onboarding@resend.dev");
-        body.put("to", new String[]{toEmail});
-        body.put("subject", "Login Alert Employee Management");
-        body.put("html", "Hello <b>" + name + "</b>,<br>Your Employee management account has been logged in.<br>If this was not you, contact support.");
-
-        HttpEntity<Map<String, Object>> entity = new HttpEntity<>(body, headers);
-        restTemplate.postForEntity(url, entity, String.class);
-
-
-//        mail send using gmail direct
-//        SimpleMailMessage message = new SimpleMailMessage();
-//        message.setTo(toEmail);
-//        message.setSubject("Login Alert Employee Management");
-//        message.setText("Hello "+name+"!In Employee Management Your account has login .\n"+" If This is not You contact immediately on help@gmail.com ");
-//        mailSender.send(message);
+            HttpEntity<Map<String, Object>> entity = new HttpEntity<>(body, headers);
+            restTemplate.postForEntity(url, entity, String.class);
+        } catch (Exception e) {
+            log.warn("Could not send login email to {}: {}", toEmail, e.getMessage());
+        }
     }
 
 
 
-//    register the admin
+    //    register the admin
     @Override
     public Response adminRegister(Admins admin) {
         Response response=new Response();
@@ -136,14 +130,12 @@ public class AuthServiceImpl implements AuthService {
                 return  response;
             }
 
-//                boolean isMobileVerify=otpVerificationRepository.findByIdentifier(admin.getAdminMobile()).isVerified();
-                boolean isEmailVerify=otpVerificationRepository.findTopByIdentifierOrderByIdDesc(admin.getAdminEmail()).isVerified();
-//                admin.setVerifed(isMobileVerify && isEmailVerify);
+            boolean isEmailVerify=otpVerificationRepository.findTopByIdentifierOrderByIdDesc(admin.getAdminEmail()).isVerified();
             admin.setVerifed(isEmailVerify);
-                admin.setAdminPassword(passwordEncoder.encode(admin.getAdminPassword()));
-                adminRepository.save(admin);
-                    response.setData("register success");
-                    response.setStatus(Status.SUCCESS);
+            admin.setAdminPassword(passwordEncoder.encode(admin.getAdminPassword()));
+            adminRepository.save(admin);
+            response.setData("register success");
+            response.setStatus(Status.SUCCESS);
 
             String toEmail=admin.getAdminEmail();
             String subject="Registration successfully";
@@ -157,26 +149,12 @@ public class AuthServiceImpl implements AuthService {
         return  response;
     }
 
-//    @Autowired
-//    private PasswordEncoder passwordEncoders;
-//
-//    @PostConstruct
-//    public void generatePassword() {
-//        String encoded = passwordEncoders.encode("12345");
-//        System.out.println("Encoded: " + encoded);
-//    }
-
 
     @Override
     public Response adminLogin(LoginReq loginReq) {
         Admins admins=adminRepository.findAdminsByAdminEmail(loginReq.getEmail());
         Response response =new Response();
         if(admins!=null){
-//            generatePassword();
-//            System.out.println("Entered Password: " + loginReq.getPassword());
-//            System.out.println("Stored Password: " + admins.getAdminPassword());
-//            System.out.println("enterd enode :"+passwordEncoder.encode(loginReq.getPassword()));
-//            System.out.println("Password Match: " + passwordEncoder.matches(loginReq.getPassword(), admins.getAdminPassword()));
 
             if(passwordEncoder.matches(loginReq.getPassword(),admins.getAdminPassword())){
                 String token=jwtUtil.generateToken(admins.getAdminEmail());
@@ -203,7 +181,7 @@ public class AuthServiceImpl implements AuthService {
         return response;
     }
 
-//    verify the otp through email and mobile
+    //    verify the otp through email and mobile
     @Override
     public String verifyOtp(String idf, String otp) {
         if(otp==null && idf==null){
@@ -223,12 +201,7 @@ public class AuthServiceImpl implements AuthService {
         }else{
             return "Invalid OTP!";
         }
-
-
-
     }
-
-
 
 
     //    genrate and send otp on email
@@ -237,14 +210,13 @@ public class AuthServiceImpl implements AuthService {
         OtpVerification otpVerification=new OtpVerification();
         if(email!=null){
 
-                String otp = String.valueOf(100000 + new Random().nextInt(900000));
-                otpVerification.setIdentifier(email);
-                otpVerification.setOtpCode(otp);
-                otpVerification.setExpiresAt(LocalDateTime.now().plusMinutes(5));
-                otpVerificationRepository.save(otpVerification);
-                sendOtpEmail(email, otp);
-                return "Your otp sent successfully on "+otpVerification.getIdentifier()+" that expires in 5 minutes";
-
+            String otp = String.valueOf(100000 + new Random().nextInt(900000));
+            otpVerification.setIdentifier(email);
+            otpVerification.setOtpCode(otp);
+            otpVerification.setExpiresAt(LocalDateTime.now().plusMinutes(5));
+            otpVerificationRepository.save(otpVerification);
+            sendOtpEmail(email, otp);
+            return "Your otp sent successfully on "+otpVerification.getIdentifier()+" that expires in 5 minutes";
 
         }
         return "something went wrong try again";
